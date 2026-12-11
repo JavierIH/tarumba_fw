@@ -17,12 +17,16 @@ streams:
   # 640x480 is the most the robot power supply handles for now.
   # Full ffmpeg command because go2rtc rejects the ffmpeg 4.4 of Ubuntu 22.04
   # in its ffmpeg: source. h264_v4l2m2m is the Pi hardware encoder.
+  # The encoder ignores -g and sends SPS/PPS only once, so force a keyframe
+  # every 2 s and pipe MPEG-TS: go2rtc keeps the SPS/PPS for clients that
+  # join later, and the timestamps are kept (raw H.264 gives black WebRTC).
   tarumba: >-
     exec:ffmpeg -hide_banner -loglevel error
     -f v4l2 -input_format mjpeg -video_size 640x480 -framerate 15
     -i /dev/v4l/by-id/usb-Suyin_HD_Camera_200910120001-video-index0
-    -c:v h264_v4l2m2m -b:v 1500k -g 30 -pix_fmt yuv420p -bsf:v dump_extra
-    -an -f rtsp {output}
+    -c:v h264_v4l2m2m -b:v 1500k -pix_fmt yuv420p
+    -force_key_frames expr:gte(t,n_forced*2)
+    -an -f mpegts -
 
 log:
   level: info
