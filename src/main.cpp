@@ -11,43 +11,58 @@
 #define MOTOR_R_PWM         11
 #define BATTERY_AIN         A6
 
+#define BATTERY_MV_PER_STEP 15.375  // voltage divider, mV per adc step
+#define GYRO_LSB_PER_DPS    131.0   // MPU6050 at +-250 deg/s
+
+#define CMD_TIMEOUT_MS      500     // stop motors if no command arrives
+#define TELEMETRY_MS        100
+#define MAX_LINE_LENGTH     64
+
 
 MPU6050 mpu;
-float yaw = 0;
-unsigned long last_time = 0;
-float gyroOffsetZ = 0;
+bool mpu_ok = false;
+float gyro_offset_z = 0;
+
+unsigned long last_cmd_time = 0;
+unsigned long last_telemetry_time = 0;
+bool motors_on = false;
+
+char line[MAX_LINE_LENGTH + 1];
+uint8_t line_length = 0;
+bool line_overflow = false;
 
 
 void calibrate_gyro(){
-long sum = 0;
-    const int samples = 1000;
+    long sum = 0;
+    const int samples = 500;
     for (int i = 0; i < samples; i++) {
-        int16_t gx, gy, gz;
-        mpu.getRotation(&gx, &gy, &gz);
-        sum += gz;
+        sum += mpu.getRotationZ();
         delay(3);
     }
-    gyroOffsetZ = sum / (float)samples;
+    gyro_offset_z = sum / (float)samples;
 }
 
-void update_yaw() {
-    int16_t gx, gy, gz;
-    mpu.getRotation(&gx, &gy, &gz);
-    unsigned long now = millis();
-    float dt = (now - last_time) / 1000.0;
-    last_time = now;
-    //yaw += (gz / 131.0) * dt; // 131 LSB/(deg/s)
-    yaw = gz;
+float read_gyro_z(){
+    if (!mpu_ok) return 0;
+    return (mpu.getRotationZ() - gyro_offset_z) / GYRO_LSB_PER_DPS;
+}
+
+int read_battery_mv(){
+    return int(analogRead(BATTERY_AIN) * BATTERY_MV_PER_STEP);
 }
 
 void set_driver(int in1_pin, int in2_pin, int pwm_pin, int speed) {
+    speed = constrain(speed, -255, 255);
     if (speed > 0) {
         digitalWrite(in1_pin, HIGH);
         digitalWrite(in2_pin, LOW);
-    } else {
+    } else if (speed < 0) {
         digitalWrite(in1_pin, LOW);
         digitalWrite(in2_pin, HIGH);
-        speed *=-1;
+        speed = -speed;
+    } else {
+        digitalWrite(in1_pin, LOW);
+        digitalWrite(in2_pin, LOW);
     }
     analogWrite(pwm_pin, speed);
 }
@@ -55,59 +70,83 @@ void set_driver(int in1_pin, int in2_pin, int pwm_pin, int speed) {
 void move(int lw, int rw) {
     set_driver(MOTOR_L_IN1, MOTOR_L_IN2, MOTOR_L_PWM, lw);
     set_driver(MOTOR_R_IN1, MOTOR_R_IN2, MOTOR_R_PWM, rw);
+    motors_on = (lw != 0 || rw != 0);
 }
 
+// {"motors": {"left": -255..255, "right": -255..255}}
+void handle_line(){
+    StaticJsonDocument<96> doc;
+    if (deserializeJson(doc, line)) return;
+    JsonObject motors = doc["motors"];
+    if (motors.isNull()) return;
+    move(motors["left"] | 0, motors["right"] | 0);
+    last_cmd_time = millis();
+}
+
+void read_serial(){
+    while (Serial.available()){
+        char c = (char)Serial.read();
+        if (c == '\n' || c == '\r'){
+            if (line_length > 0 && !line_overflow){
+                line[line_length] = '\0';
+                handle_line();
+            }
+            line_length = 0;
+            line_overflow = false;
+        }
+        else if (line_length < MAX_LINE_LENGTH){
+            line[line_length++] = c;
+        }
+        else {
+            line_overflow = true;
+        }
+    }
+}
+
+// {"bat": mV, "gz": deg/s, "mot": 0|1}
+void send_telemetry(){
+    StaticJsonDocument<64> doc;
+    doc["bat"] = read_battery_mv();
+    doc["gz"] = serialized(String(read_gyro_z(), 1));
+    doc["mot"] = motors_on ? 1 : 0;
+    serializeJson(doc, Serial);
+    Serial.println();
+}
 
 
 void setup(){
-  Serial.begin(115200);
-  pinMode(LED_BUILTIN, OUTPUT);
-  pinMode(MOTOR_L_IN1, OUTPUT);
-  pinMode(MOTOR_L_IN2, OUTPUT);
-  pinMode(MOTOR_L_PWM, OUTPUT);
-  pinMode(MOTOR_R_IN1, OUTPUT);
-  pinMode(MOTOR_R_IN2, OUTPUT);
-  pinMode(MOTOR_R_PWM, OUTPUT);
+    pinMode(LED_BUILTIN, OUTPUT);
+    pinMode(MOTOR_L_IN1, OUTPUT);
+    pinMode(MOTOR_L_IN2, OUTPUT);
+    pinMode(MOTOR_L_PWM, OUTPUT);
+    pinMode(MOTOR_R_IN1, OUTPUT);
+    pinMode(MOTOR_R_IN2, OUTPUT);
+    pinMode(MOTOR_R_PWM, OUTPUT);
+    move(0, 0);
 
-  Wire.begin();
-  mpu.initialize();
-  if(!mpu.testConnection()){
-    Serial.println("MPU6050 connection failed");
-  }
-  else{
-    Serial.println("MPU6050 connected!");
-  }
-  calibrate_gyro();
+    Serial.begin(115200);
+    Wire.begin();
+    Wire.setWireTimeout(3000, true);
+    mpu.initialize();
+    mpu_ok = mpu.testConnection();
+    if (mpu_ok) calibrate_gyro();
+
+    Serial.print(F("{\"boot\":1,\"mpu\":"));
+    Serial.print(mpu_ok ? 1 : 0);
+    Serial.println(F("}"));
 }
-
-
-String input_string = "";
-bool string_complete = false;
 
 void loop(){
-  update_yaw();
-  if (string_complete){
-    StaticJsonDocument<50> doc;
-    DeserializationError error = deserializeJson(doc, input_string);
-    if (!error){
-      float x_vel = doc["v"];
-      float w_vel = doc["w"];
-      //move(left_motor, right_motor);
-    }
-    input_string = "";
-    string_complete = false;
-  }
-  //Serial.println(int(analogRead(BATTERY_AIN)*15.375));
-  Serial.println(yaw);
-  delay(20);
-}
+    read_serial();
 
-void serialEvent(){
-  while (Serial.available()){
-    char in_char = (char)Serial.read();
-    input_string += in_char;
-    if (in_char == '\n'){
-      string_complete = true;
+    unsigned long now = millis();
+    if (motors_on && now - last_cmd_time > CMD_TIMEOUT_MS){
+        move(0, 0);
     }
-  }
+    digitalWrite(LED_BUILTIN, motors_on ? HIGH : LOW);
+
+    if (now - last_telemetry_time >= TELEMETRY_MS){
+        last_telemetry_time = now;
+        send_telemetry();
+    }
 }
