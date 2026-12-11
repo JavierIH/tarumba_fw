@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -30,16 +30,16 @@
 <video id="video" autoplay playsinline muted></video>
 
 <div id="hud">
-  <span class="pill" id="conn">conectando…</span>
+  <span class="pill" id="conn">connecting…</span>
   <span class="pill" id="drive">—</span>
-  <span class="pill" id="bat">batería —</span>
-  <span class="pill" id="vid">vídeo —</span>
+  <span class="pill" id="bat">battery —</span>
+  <span class="pill" id="vid">video —</span>
 </div>
 <div id="alarm"></div>
 
 <div id="stick"><div id="knob"></div></div>
-<div id="help">WASD / flechas · mando</div>
-<div id="speed">velocidad <input id="speedRange" type="range" min="20" max="100" value="60"></div>
+<div id="help">WASD / arrows · gamepad</div>
+<div id="speed">speed <input id="speedRange" type="range" min="20" max="100" value="60"></div>
 
 <script>
 "use strict";
@@ -58,7 +58,7 @@ async function startVideo() {
   pc.ontrack = e => { $("video").srcObject = e.streams[0] || new MediaStream([e.track]); };
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
-    setPill("vid", "vídeo " + s, s === "connected" ? "ok" : s === "failed" ? "bad" : "warn");
+    setPill("vid", "video " + s, s === "connected" ? "ok" : s === "failed" ? "bad" : "warn");
     if (s === "failed" || s === "disconnected") setTimeout(startVideo, 2000);
   };
   try {
@@ -72,7 +72,7 @@ async function startVideo() {
     if (!r.ok) throw new Error(r.status);
     await pc.setRemoteDescription({ type: "answer", sdp: await r.text() });
   } catch (e) {
-    setPill("vid", "vídeo error", "bad");
+    setPill("vid", "video error", "bad");
     setTimeout(startVideo, 3000);
   }
 }
@@ -144,8 +144,8 @@ let ws = null;
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host +
                      location.pathname.replace(/[^/]*$/, "") + "ws");
-  ws.onopen = () => setPill("conn", "conectado", "ok");
-  ws.onclose = () => { setPill("conn", "desconectado", "bad"); setTimeout(connect, 1000); };
+  ws.onopen = () => setPill("conn", "connected", "ok");
+  ws.onclose = () => { setPill("conn", "disconnected", "bad"); setTimeout(connect, 1000); };
   ws.onmessage = e => showStatus(JSON.parse(e.data));
 }
 
@@ -162,16 +162,16 @@ setInterval(() => {
 function setPill(id, text, cls) { const el = $(id); el.textContent = text; el.className = "pill " + (cls || ""); }
 
 function showStatus(s) {
-  if (!s.link) setPill("drive", "sin arduino", "bad");
-  else if (s.busy) setPill("drive", "otro usuario conduce", "warn");
-  else setPill("drive", s.driver ? (s.mot ? "en marcha" : "listo") : "listo", "ok");
+  if (!s.link) setPill("drive", "no arduino", "bad");
+  else if (s.busy) setPill("drive", "someone else is driving", "warn");
+  else setPill("drive", s.driver ? (s.mot ? "moving" : "ready") : "ready", "ok");
 
   const cls = { ok: "ok", low: "warn", critical: "bad" }[s.bat_state];
-  setPill("bat", s.bat ? `batería ${s.bat.toFixed(2)} V` : "batería —", cls);
+  setPill("bat", s.bat ? `battery ${s.bat.toFixed(2)} V` : "battery —", cls);
   const alarm = $("alarm");
   if (s.bat_state === "ok") alarm.style.display = "none";
   else {
-    alarm.textContent = s.bat_state === "critical" ? "Batería crítica: vuelve a cargar ya" : "Batería baja";
+    alarm.textContent = s.bat_state === "critical" ? "Battery critical: recharge now" : "Battery low";
     alarm.style.display = "block";
   }
 }
