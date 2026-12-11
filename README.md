@@ -1,6 +1,6 @@
 # tarumba
 
-Teleoperated surveillance robot built from a Roomba: a Raspberry Pi 3B+ for video and remote control, and an Arduino Nano for the hardware.
+Teleoperated surveillance robot built from a Taurus Striker Mini robot vacuum: a Raspberry Pi 3B+ for video and remote control, and an Arduino Nano for the hardware.
 
 - `arduino/`: firmware for the Nano (PlatformIO). Motors, gyro and battery, JSON over serial with the Pi. Flash it from the Pi with `./build.sh`.
 - `raspberry/`: software for the Pi.
