@@ -414,7 +414,7 @@ function showStatus(s) {
   // battery
   const box = $("batBox");
   if (s.bat) {
-    const pct = batteryPercent(s.bat);
+    const pct = s.bat_pct ?? batteryPercent(s.bat);
     $("batVolt").innerHTML = `${s.bat.toFixed(2)}V <small>${pct}%</small>`;
     $("batTop").textContent = `BAT ${pct}%`;
     const on = Math.round(pct / 100 * 12);

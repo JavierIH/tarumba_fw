@@ -7,6 +7,8 @@ commands, proxies the WebRTC video from go2rtc and watches the battery.
 Safety: the browser sends input every 100 ms. If it stops (tab closed,
 network lost, page hidden) the robot is told to stop instead of keeping
 the last speed. The Arduino also stops by itself after 500 ms of silence.
+
+If MQTT_HOST is set, the state is also published to Home Assistant.
 """
 import asyncio
 import base64
@@ -40,8 +42,27 @@ DEADMAN = 0.3          # s without input before stopping
 RELEASE = 2.0          # s without input before another client can drive
 TELEMETRY_STALE = 1.0  # s without telemetry before the link is down
 
+MQTT_HOST = os.environ.get("MQTT_HOST")
+MQTT_USER = os.environ.get("MQTT_USER", "robot")
+MQTT_PASSWORD = os.environ.get("MQTT_PASSWORD", "")
+MQTT_PERIOD = 10       # s between periodic publishes; changes go out at once
+
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("tarumba")
+
+
+# Rough resting voltage of one Li-ion cell to percent
+CELL_CURVE = [(3.3, 0), (3.5, 10), (3.6, 20), (3.7, 35), (3.8, 50), (3.9, 65), (4.0, 80), (4.1, 90), (4.2, 100)]
+
+
+def battery_percent(volts, cells=3):
+    v = volts / cells
+    if v <= CELL_CURVE[0][0]:
+        return 0
+    for (v0, p0), (v1, p1) in zip(CELL_CURVE, CELL_CURVE[1:]):
+        if v <= v1:
+            return round(p0 + (p1 - p0) * (v - v0) / (v1 - v0))
+    return 100
 
 
 class Robot:
@@ -113,9 +134,11 @@ class Robot:
 
     def status(self):
         t = self.telemetry
+        bat = round(self.bat_avg / 1000, 2) if self.bat_avg else None
         return {
             "link": self.link_ok(),
-            "bat": round(self.bat_avg / 1000, 2) if self.bat_avg else None,
+            "bat": bat,
+            "bat_pct": battery_percent(bat) if bat else None,
             "bat_state": self.bat_state,
             "gz": t.get("gz"),
             "mot": t.get("mot"),
@@ -276,13 +299,33 @@ async def ws_handler(request):
     return ws
 
 
+async def mqtt_publisher(app):
+    """Publish every MQTT_PERIOD seconds, and at once when something important changes."""
+    robot, driver, bridge = app["robot"], app["driver"], app["mqtt"]
+    last, last_time = None, 0.0
+    while True:
+        await asyncio.sleep(1)
+        state = robot.status()
+        state.update(system_status())
+        state["operator"] = driver.owner is not None
+        key = (state["bat_state"], state["link"], state["mot"], state.get("undervolt_seen"), state["operator"])
+        if key != last or time.monotonic() - last_time >= MQTT_PERIOD:
+            bridge.publish(state)
+            last, last_time = key, time.monotonic()
+
+
 async def start_background(app):
-    app["driver_task"] = asyncio.create_task(app["driver"].run())
+    app["tasks"] = [asyncio.create_task(app["driver"].run())]
+    if app["mqtt"]:
+        app["tasks"].append(asyncio.create_task(mqtt_publisher(app)))
 
 
 async def stop_robot(app):
-    app["driver_task"].cancel()
+    for task in app["tasks"]:
+        task.cancel()
     app["robot"].stop()
+    if app["mqtt"]:
+        app["mqtt"].close()
 
 
 def main():
@@ -293,6 +336,10 @@ def main():
     app = web.Application(middlewares=[auth])
     app["robot"] = robot
     app["driver"] = Driver(robot)
+    app["mqtt"] = None
+    if MQTT_HOST:
+        from mqtt_bridge import MqttBridge
+        app["mqtt"] = MqttBridge(MQTT_HOST, MQTT_USER, MQTT_PASSWORD)
     app.router.add_get("/", index)
     app.router.add_get("/ws", ws_handler)
     app.router.add_post("/api/webrtc", webrtc)
