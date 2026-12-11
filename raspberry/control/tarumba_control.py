@@ -149,13 +149,25 @@ THROTTLED = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
 CPU_TEMP = Path("/sys/class/thermal/thermal_zone0/temp")
 
 
+UNDERVOLT_MEMORY = 600  # s that a past undervoltage keeps showing
+last_undervolt = None
+
+
 def system_status():
-    """Pi power and temperature. Undervoltage here means the 5 V rail is too low."""
+    """Pi power and temperature. Undervoltage here means the 5 V rail is too low.
+
+    The firmware's "since boot" bits get cleared by other readers (the kernel
+    hwmon driver polls them), so the last undervoltage time is kept here.
+    """
+    global last_undervolt
     status = {}
     try:
         bits = int(THROTTLED.read_text().strip(), 16)
+        if bits & 0x10001:
+            last_undervolt = time.monotonic()
         status["undervolt"] = bool(bits & 0x1)
-        status["undervolt_seen"] = bool(bits & 0x10000)
+        status["undervolt_seen"] = (last_undervolt is not None and
+                                    time.monotonic() - last_undervolt < UNDERVOLT_MEMORY)
         status["throttled"] = bool(bits & 0x6)
     except (OSError, ValueError):
         pass

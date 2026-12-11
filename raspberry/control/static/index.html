@@ -431,7 +431,7 @@ function showStatus(s) {
 
   // Pi power and temperature
   if (s.undervolt !== undefined) {
-    const p = s.undervolt ? ["UNDERVOLT", "bad"] : s.undervolt_seen ? ["DIPS SEEN", "warn"] : ["STABLE", "ok"];
+    const p = s.undervolt ? ["UNDERVOLT", "bad"] : s.undervolt_seen ? ["DIPS <10MIN", "warn"] : ["STABLE", "ok"];
     $("sPwr").textContent = p[0]; $("sPwr").className = p[1]; chip("cPwr", p[1]);
     if (changed("undervolt", s.undervolt) && s.undervolt) log("5V rail undervoltage", "PWR");
   }
