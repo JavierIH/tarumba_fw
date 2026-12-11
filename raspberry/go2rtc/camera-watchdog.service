@@ -1,0 +1,11 @@
+[Unit]
+Description=Reset the USB controller when the webcam hangs
+After=go2rtc.service
+
+[Service]
+ExecStart=/usr/local/bin/camera-watchdog.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

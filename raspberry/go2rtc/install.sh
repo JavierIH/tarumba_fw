@@ -23,6 +23,8 @@ if [ ! -f /etc/go2rtc/env ]; then
 fi
 
 sudo install -m 644 go2rtc.service /etc/systemd/system/go2rtc.service
+sudo install -m 755 camera-watchdog.sh /usr/local/bin/camera-watchdog.sh
+sudo install -m 644 camera-watchdog.service /etc/systemd/system/camera-watchdog.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now go2rtc
-sudo systemctl restart go2rtc
+sudo systemctl enable --now go2rtc camera-watchdog
+sudo systemctl restart go2rtc camera-watchdog
