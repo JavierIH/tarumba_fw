@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Tarumba</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee;
+    font: 15px system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px;
+    flex-wrap: wrap; align-items: center; }
+  .pill { background: rgba(0,0,0,.6); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+  .ok { color: #7ee07e; } .warn { color: #ffcc4d; } .bad { color: #ff6b6b; }
+  #alarm { position: fixed; top: 50px; left: 50%; transform: translateX(-50%); display: none;
+    background: #b00020; color: #fff; font-weight: 600; border-radius: 8px; padding: 8px 16px; }
+  #stick { position: fixed; left: 24px; bottom: 24px; width: 180px; height: 180px; border-radius: 50%;
+    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); }
+  #knob { position: absolute; width: 70px; height: 70px; left: 55px; top: 55px; border-radius: 50%;
+    background: rgba(255,255,255,.55); pointer-events: none; }
+  #speed { position: fixed; right: 24px; bottom: 24px; background: rgba(0,0,0,.6);
+    border-radius: 12px; padding: 10px 14px; }
+  #speed input { width: 140px; vertical-align: middle; }
+  #help { position: fixed; right: 24px; bottom: 80px; background: rgba(0,0,0,.6); border-radius: 12px;
+    padding: 8px 12px; font-size: 13px; color: #bbb; }
+  @media (pointer: coarse) { #help { display: none; } }
+</style>
+</head>
+<body>
+<video id="video" autoplay playsinline muted></video>
+
+<div id="hud">
+  <span class="pill" id="conn">conectando…</span>
+  <span class="pill" id="drive">—</span>
+  <span class="pill" id="bat">batería —</span>
+  <span class="pill" id="vid">vídeo —</span>
+</div>
+<div id="alarm"></div>
+
+<div id="stick"><div id="knob"></div></div>
+<div id="help">WASD / flechas · mando</div>
+<div id="speed">velocidad <input id="speedRange" type="range" min="20" max="100" value="60"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const PERIOD = 100;          // ms between inputs; the server stops the robot if they stop
+const DEADZONE = 0.15;
+
+// --- video: WebRTC through the control service, which forwards to go2rtc ---
+
+let pc = null;
+
+async function startVideo() {
+  if (pc) pc.close();
+  pc = new RTCPeerConnection();
+  pc.addTransceiver("video", { direction: "recvonly" });
+  pc.ontrack = e => { $("video").srcObject = e.streams[0] || new MediaStream([e.track]); };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    setPill("vid", "vídeo " + s, s === "connected" ? "ok" : s === "failed" ? "bad" : "warn");
+    if (s === "failed" || s === "disconnected") setTimeout(startVideo, 2000);
+  };
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(resolve => {
+      if (pc.iceGatheringState === "complete") return resolve();
+      pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && resolve();
+      setTimeout(resolve, 2000);
+    });
+    const r = await fetch("api/webrtc", { method: "POST", body: pc.localDescription.sdp });
+    if (!r.ok) throw new Error(r.status);
+    await pc.setRemoteDescription({ type: "answer", sdp: await r.text() });
+  } catch (e) {
+    setPill("vid", "vídeo error", "bad");
+    setTimeout(startVideo, 3000);
+  }
+}
+
+// --- inputs ---
+
+const keys = new Set();
+const KEYMAP = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down",
+                 KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" };
+addEventListener("keydown", e => { if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); } });
+addEventListener("keyup", e => keys.delete(KEYMAP[e.code]));
+addEventListener("blur", () => keys.clear());
+
+function keyboardInput() {
+  const x = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
+  const y = (keys.has("up") ? 1 : 0) - (keys.has("down") ? 1 : 0);
+  return { x, y };
+}
+
+const stick = { x: 0, y: 0, pointer: null };
+const stickEl = $("stick"), knob = $("knob");
+
+function moveStick(e) {
+  const r = stickEl.getBoundingClientRect();
+  const radius = r.width / 2;
+  let dx = (e.clientX - r.left - radius) / radius;
+  let dy = (e.clientY - r.top - radius) / radius;
+  const len = Math.hypot(dx, dy);
+  if (len > 1) { dx /= len; dy /= len; }
+  stick.x = dx; stick.y = -dy;
+  knob.style.transform = `translate(${dx * (radius - 35)}px, ${dy * (radius - 35)}px)`;
+}
+function releaseStick(e) {
+  if (e.pointerId !== stick.pointer) return;
+  stick.pointer = null; stick.x = 0; stick.y = 0;
+  knob.style.transform = "";
+}
+stickEl.addEventListener("pointerdown", e => {
+  stick.pointer = e.pointerId; stickEl.setPointerCapture(e.pointerId); moveStick(e);
+});
+stickEl.addEventListener("pointermove", e => { if (e.pointerId === stick.pointer) moveStick(e); });
+stickEl.addEventListener("pointerup", releaseStick);
+stickEl.addEventListener("pointercancel", releaseStick);
+
+function deadzone(v) { return Math.abs(v) < DEADZONE ? 0 : (v - Math.sign(v) * DEADZONE) / (1 - DEADZONE); }
+
+function gamepadInput() {
+  for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
+    if (!gp || !gp.connected) continue;
+    // left stick forward/back, right stick (or left stick) turn
+    const y = -deadzone(gp.axes[1] || 0);
+    const turn = deadzone(gp.axes[2] || 0) || deadzone(gp.axes[0] || 0);
+    return { x: turn, y };
+  }
+  return { x: 0, y: 0 };
+}
+
+function readInput() {
+  for (const src of [gamepadInput(), stick, keyboardInput()]) {
+    if (src.x || src.y) return { x: src.x, y: src.y };
+  }
+  return { x: 0, y: 0 };
+}
+
+// --- control link ---
+
+let ws = null;
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host +
+                     location.pathname.replace(/[^/]*$/, "") + "ws");
+  ws.onopen = () => setPill("conn", "conectado", "ok");
+  ws.onclose = () => { setPill("conn", "desconectado", "bad"); setTimeout(connect, 1000); };
+  ws.onmessage = e => showStatus(JSON.parse(e.data));
+}
+
+setInterval(() => {
+  // Hidden page: send nothing, so the server stops the robot
+  if (!ws || ws.readyState !== WebSocket.OPEN || document.hidden) return;
+  const k = $("speedRange").value / 100;
+  const { x, y } = readInput();
+  ws.send(JSON.stringify({ x: +(x * k).toFixed(3), y: +(y * k).toFixed(3) }));
+}, PERIOD);
+
+// --- status ---
+
+function setPill(id, text, cls) { const el = $(id); el.textContent = text; el.className = "pill " + (cls || ""); }
+
+function showStatus(s) {
+  if (!s.link) setPill("drive", "sin arduino", "bad");
+  else if (s.busy) setPill("drive", "otro usuario conduce", "warn");
+  else setPill("drive", s.driver ? (s.mot ? "en marcha" : "listo") : "listo", "ok");
+
+  const cls = { ok: "ok", low: "warn", critical: "bad" }[s.bat_state];
+  setPill("bat", s.bat ? `batería ${s.bat.toFixed(2)} V` : "batería —", cls);
+  const alarm = $("alarm");
+  if (s.bat_state === "ok") alarm.style.display = "none";
+  else {
+    alarm.textContent = s.bat_state === "critical" ? "Batería crítica: vuelve a cargar ya" : "Batería baja";
+    alarm.style.display = "block";
+  }
+}
+
+connect();
+startVideo();
+</script>
+</body>
+</html>

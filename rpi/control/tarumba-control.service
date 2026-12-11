@@ -1,0 +1,20 @@
+[Unit]
+Description=Tarumba control service
+After=network-online.target go2rtc.service
+Wants=network-online.target
+
+[Service]
+User=tarumba
+Group=tarumba
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/tarumba/env
+ExecStart=/usr/bin/python3 /opt/tarumba/control/tarumba_control.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

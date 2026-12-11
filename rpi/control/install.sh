@@ -1,0 +1,23 @@
+#!/bin/bash
+# Install the control service. Run on the Pi from this folder.
+set -e
+
+sudo apt-get install -y python3-aiohttp python3-serial
+
+id tarumba >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin --groups dialout tarumba
+
+sudo install -d -m 755 /opt/tarumba/control /opt/tarumba/control/static
+sudo install -m 644 tarumba_control.py /opt/tarumba/control/
+sudo install -m 644 static/index.html /opt/tarumba/control/static/
+
+# Random web password, created once and kept out of the repo
+sudo install -d -m 755 /etc/tarumba
+if [ ! -f /etc/tarumba/env ]; then
+    echo "WEB_PASSWORD=$(openssl rand -base64 12)" | sudo tee /etc/tarumba/env >/dev/null
+    sudo chmod 600 /etc/tarumba/env
+fi
+
+sudo install -m 644 tarumba-control.service /etc/systemd/system/tarumba-control.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now tarumba-control
+sudo systemctl restart tarumba-control
