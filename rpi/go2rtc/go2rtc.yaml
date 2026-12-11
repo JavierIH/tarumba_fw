@@ -1,0 +1,28 @@
+# Camera streaming for tarumba. Installed at /etc/go2rtc/go2rtc.yaml.
+# RTSP_PASSWORD comes from /etc/go2rtc/env (not in the repo).
+
+api:
+  # The API and web UI can change the config and run commands: keep them local
+  listen: "127.0.0.1:1984"
+
+rtsp:
+  listen: ":8554"
+  username: "tarumba"
+  password: "${RTSP_PASSWORD}"
+
+webrtc:
+  listen: ":8555"
+
+streams:
+  # 640x480 is the most the robot power supply handles for now.
+  # Full ffmpeg command because go2rtc rejects the ffmpeg 4.4 of Ubuntu 22.04
+  # in its ffmpeg: source. h264_v4l2m2m is the Pi hardware encoder.
+  tarumba: >-
+    exec:ffmpeg -hide_banner -loglevel error
+    -f v4l2 -input_format mjpeg -video_size 640x480 -framerate 15
+    -i /dev/v4l/by-id/usb-Suyin_HD_Camera_200910120001-video-index0
+    -c:v h264_v4l2m2m -b:v 1500k -g 30 -pix_fmt yuv420p -bsf:v dump_extra
+    -an -f rtsp {output}
+
+log:
+  level: info

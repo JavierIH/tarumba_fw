@@ -1,0 +1,22 @@
+[Unit]
+Description=go2rtc camera streaming
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=go2rtc
+Group=go2rtc
+SupplementaryGroups=video
+EnvironmentFile=/etc/go2rtc/env
+# Keep a fixed frame rate in low light
+ExecStartPre=-/usr/bin/v4l2-ctl -d /dev/v4l/by-id/usb-Suyin_HD_Camera_200910120001-video-index0 -c exposure_dynamic_framerate=0
+ExecStart=/usr/local/bin/go2rtc -config /etc/go2rtc/go2rtc.yaml
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
