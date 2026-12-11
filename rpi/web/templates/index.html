@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control del Robot</title>
+    <style>
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .row {
+            display: flex;
+            justify-content: center;
+            margin: 10px;
+        }
+        button {
+            width: 100px;
+            height: 100px;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Control del Robot</h1>
+<div class="controls">
+    <div class="row">
+        <button onclick="move('forward')">↑</button>
+    </div>
+    <div class="row">
+        <button onclick="move('left')">←</button>
+        <button onclick="move('stop')">⏹</button>
+        <button onclick="move('right')">→</button>
+    </div>
+    <div class="row">
+        <button onclick="move('backward')">↓</button>
+    </div>
+    <div class="row">
+        <button onclick="move('increase_speed')">+ Velocidad</button>
+        <button onclick="move('decrease_speed')">- Velocidad</button>
+    </div>
+</div>
+
+<h2>Video en Tiempo Real</h2>
+<img src="{{ url_for('video_feed') }}" alt="Video en vivo" style="width: 640px; height: 480px;">
+
+<script>
+    function move(direction) {
+        fetch('/move', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: 'direction=' + direction
+        });
+    }
+</script>
+
+</body>
+</html>
