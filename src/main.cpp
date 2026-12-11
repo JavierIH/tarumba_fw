@@ -2,6 +2,7 @@
 #include <ArduinoJson.h>
 #include <Wire.h>
 #include <MPU6050.h>
+#include <avr/wdt.h>
 
 #define MOTOR_L_IN1         8
 #define MOTOR_L_IN2         9
@@ -17,6 +18,14 @@
 #define CMD_TIMEOUT_MS      500     // stop motors if no command arrives
 #define TELEMETRY_MS        100
 #define MAX_LINE_LENGTH     64
+
+
+// A watchdog reset leaves the watchdog enabled, so turn it off before setup()
+void disable_wdt_on_boot() __attribute__((naked, used, section(".init3")));
+void disable_wdt_on_boot(){
+    MCUSR = 0;
+    wdt_disable();
+}
 
 
 MPU6050 mpu;
@@ -38,6 +47,7 @@ void calibrate_gyro(){
     for (int i = 0; i < samples; i++) {
         sum += mpu.getRotationZ();
         delay(3);
+        wdt_reset();
     }
     gyro_offset_z = sum / (float)samples;
 }
@@ -123,6 +133,7 @@ void setup(){
     pinMode(MOTOR_R_IN2, OUTPUT);
     pinMode(MOTOR_R_PWM, OUTPUT);
     move(0, 0);
+    wdt_enable(WDTO_500MS);  // reset the board if the loop hangs
 
     Serial.begin(115200);
     Wire.begin();
@@ -137,6 +148,7 @@ void setup(){
 }
 
 void loop(){
+    wdt_reset();
     read_serial();
 
     unsigned long now = millis();
