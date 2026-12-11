@@ -1,6 +1,6 @@
 [Unit]
 Description=go2rtc camera streaming
-After=network-online.target
+After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
@@ -10,6 +10,8 @@ SupplementaryGroups=video
 EnvironmentFile=/etc/go2rtc/env
 # Keep a fixed frame rate in low light
 ExecStartPre=-/usr/bin/v4l2-ctl -d /dev/v4l/by-id/usb-Suyin_HD_Camera_200910120001-video-index0 -c exposure_dynamic_framerate=0
+# WebRTC listens on the addresses present at start: wait up to 30 s for Tailscale
+ExecStartPre=-/bin/sh -c 'for i in $(seq 30); do ip -4 addr show tailscale0 2>/dev/null | grep -q inet && exit 0; sleep 1; done'
 ExecStart=/usr/local/bin/go2rtc -config /etc/go2rtc/go2rtc.yaml
 Restart=always
 RestartSec=5
