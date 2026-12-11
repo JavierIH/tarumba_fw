@@ -122,6 +122,27 @@ class Robot:
         }
 
 
+THROTTLED = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
+CPU_TEMP = Path("/sys/class/thermal/thermal_zone0/temp")
+
+
+def system_status():
+    """Pi power and temperature. Undervoltage here means the 5 V rail is too low."""
+    status = {}
+    try:
+        bits = int(THROTTLED.read_text().strip(), 16)
+        status["undervolt"] = bool(bits & 0x1)
+        status["undervolt_seen"] = bool(bits & 0x10000)
+        status["throttled"] = bool(bits & 0x6)
+    except (OSError, ValueError):
+        pass
+    try:
+        status["temp"] = round(int(CPU_TEMP.read_text()) / 1000, 1)
+    except (OSError, ValueError):
+        pass
+    return status
+
+
 class Driver:
     """Only one browser drives at a time. Its input must keep arriving."""
 
@@ -232,6 +253,8 @@ async def ws_handler(request):
     async def push_status():
         while not ws.closed:
             status = robot.status()
+            status.update(system_status())
+            status["max_v"], status["max_w"] = MAX_V, MAX_W
             status["driver"] = driver.is_owner(ws)
             status["busy"] = driver.owner is not None and not status["driver"]
             await ws.send_json(status)
@@ -273,6 +296,7 @@ def main():
     app.router.add_get("/", index)
     app.router.add_get("/ws", ws_handler)
     app.router.add_post("/api/webrtc", webrtc)
+    app.router.add_static("/static/", STATIC)
     app.on_startup.append(start_background)
     app.on_cleanup.append(stop_robot)
     web.run_app(app, port=HTTP_PORT, access_log=None)

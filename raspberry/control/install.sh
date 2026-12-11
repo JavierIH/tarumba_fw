@@ -6,9 +6,10 @@ sudo apt-get install -y python3-aiohttp python3-serial
 
 id tarumba >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin --groups dialout tarumba
 
-sudo install -d -m 755 /opt/tarumba/control /opt/tarumba/control/static
+sudo install -d -m 755 /opt/tarumba/control/static/fonts
 sudo install -m 644 tarumba_control.py /opt/tarumba/control/
 sudo install -m 644 static/index.html /opt/tarumba/control/static/
+sudo install -m 644 static/fonts/* /opt/tarumba/control/static/fonts/
 
 # Random web password, created once and kept out of the repo
 sudo install -d -m 755 /etc/tarumba

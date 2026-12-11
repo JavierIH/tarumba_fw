@@ -3,53 +3,232 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Tarumba</title>
+<meta name="theme-color" content="#07040f">
+<title>TARUMBA//OS</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: #eee;
-    font: 15px system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
-  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px;
-    flex-wrap: wrap; align-items: center; }
-  .pill { background: rgba(0,0,0,.6); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
-  .ok { color: #7ee07e; } .warn { color: #ffcc4d; } .bad { color: #ff6b6b; }
-  #alarm { position: fixed; top: 50px; left: 50%; transform: translateX(-50%); display: none;
-    background: #b00020; color: #fff; font-weight: 600; border-radius: 8px; padding: 8px 16px; }
-  #stick { position: fixed; left: 24px; bottom: 24px; width: 180px; height: 180px; border-radius: 50%;
-    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); }
-  #knob { position: absolute; width: 70px; height: 70px; left: 55px; top: 55px; border-radius: 50%;
-    background: rgba(255,255,255,.55); pointer-events: none; }
-  #speed { position: fixed; right: 24px; bottom: 24px; background: rgba(0,0,0,.6);
-    border-radius: 12px; padding: 10px 14px; }
-  #speed input { width: 140px; vertical-align: middle; }
-  #help { position: fixed; right: 24px; bottom: 80px; background: rgba(0,0,0,.6); border-radius: 12px;
-    padding: 8px 12px; font-size: 13px; color: #bbb; }
-  @media (pointer: coarse) { #help { display: none; } }
+  @font-face { font-family: "Pixel"; src: url("static/fonts/PressStart2P.ttf"); }
+  @font-face { font-family: "Term"; src: url("static/fonts/VT323.ttf"); }
+
+  :root {
+    --void: #07040f; --panel: rgba(17, 10, 34, .82); --panel-hi: #1b1036; --grid: #2a1a52;
+    --magenta: #ff2bd6; --cyan: #00f0ff; --acid: #39ff14; --yellow: #ffd500;
+    --red: #ff2e4d; --orange: #ff8a00; --dim: #8a7bb5; --text: #e9e3ff;
+    --notch: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px),
+                     calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--void); color: var(--text);
+    font: 20px/1.05 "Term", monospace; overflow: hidden; touch-action: none; user-select: none;
+    -webkit-user-select: none; }
+
+  /* --- video and CRT --- */
+  #view { position: fixed; inset: 0; background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 32px 32px, var(--void); }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #nosignal { position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    font: 14px "Pixel"; color: var(--magenta); letter-spacing: 2px; text-shadow: 2px 0 var(--cyan); }
+  #nosignal small { display: block; margin-top: 14px; font: 20px "Term"; color: var(--dim); letter-spacing: 0; text-shadow: none; }
+  body.has-video #nosignal { display: none; }
+  .crt::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
+  .crt::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 49;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(7,4,15,.75) 100%); }
+
+  /* corner brackets of the viewfinder */
+  .corner { position: fixed; width: 34px; height: 34px; border: 3px solid var(--cyan); opacity: .8; z-index: 5; }
+  .corner.tl { left: 12px; top: 46px; border-right: 0; border-bottom: 0; }
+  .corner.tr { right: 12px; top: 46px; border-left: 0; border-bottom: 0; }
+  .corner.bl { left: 12px; bottom: 40px; border-right: 0; border-top: 0; }
+  .corner.br { right: 12px; bottom: 40px; border-left: 0; border-top: 0; }
+
+  /* --- top bar --- */
+  #top { position: fixed; top: 0; left: 0; right: 0; z-index: 10; height: 34px; display: flex;
+    align-items: center; gap: 14px; padding: 0 12px; background: rgba(7,4,15,.88);
+    border-bottom: 3px solid; border-image: linear-gradient(90deg, var(--magenta), var(--cyan)) 1;
+    font: 11px "Pixel"; }
+  #logo { color: #fff; text-shadow: -1px 0 var(--magenta), 1px 0 var(--cyan); letter-spacing: 1px; }
+  #logo b { color: var(--magenta); text-shadow: none; }
+  #live { color: var(--red); }
+  #live i { display: inline-block; width: 9px; height: 9px; background: var(--red); margin-right: 6px;
+    animation: blink 1s steps(1) infinite; }
+  #clock { margin-left: auto; color: var(--yellow); }
+  #batTop { color: var(--acid); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* --- panels --- */
+  .px { background: var(--panel); border: 3px solid var(--c, var(--magenta)); clip-path: var(--notch); }
+  .px h2 { margin: 0 0 8px; font: 9px "Pixel"; color: var(--c, var(--magenta)); letter-spacing: 1px; }
+  #side { position: fixed; left: 16px; top: 54px; z-index: 10; width: 228px; display: flex;
+    flex-direction: column; gap: 10px; }
+  #side .px { padding: 10px 12px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+  .row span:first-child { color: var(--dim); }
+  .ok { color: var(--acid); } .warn { color: var(--yellow); } .bad { color: var(--red); }
+  .cy { color: var(--cyan); } .mg { color: var(--magenta); }
+
+  #batBox { --c: var(--acid); }
+  #batBox.warn { --c: var(--yellow); } #batBox.bad { --c: var(--red); }
+  #batVolt { font: 18px "Pixel"; color: var(--c); margin: 2px 0 8px; }
+  #batVolt small { font: 9px "Pixel"; color: var(--dim); }
+  .segs { display: flex; gap: 3px; height: 14px; }
+  .segs i { flex: 1; background: var(--panel-hi); }
+  .segs i.on { background: var(--c); }
+
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: 8px "Pixel"; padding: 4px 5px; border: 2px solid var(--dim); color: var(--dim); }
+  .chip.ok { border-color: var(--acid); color: var(--void); background: var(--acid); }
+  .chip.warn { border-color: var(--yellow); color: var(--void); background: var(--yellow); }
+  .chip.bad { border-color: var(--red); color: var(--void); background: var(--red); animation: blink .6s steps(1) infinite; }
+
+  #yawBar { position: relative; height: 10px; background: var(--panel-hi); margin-top: 6px; }
+  #yawBar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--dim); }
+  #yawFill { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--cyan); }
+
+  /* --- joystick --- */
+  #stick { position: fixed; left: 28px; bottom: 56px; z-index: 10; width: 190px; height: 190px;
+    border-radius: 50%; border: 3px solid var(--cyan); background:
+    radial-gradient(circle, transparent 34%, rgba(0,240,255,.12) 35%, transparent 36%),
+    radial-gradient(circle, transparent 67%, rgba(0,240,255,.12) 68%, transparent 69%),
+    linear-gradient(transparent calc(50% - 1px), rgba(0,240,255,.25) 0 calc(50% + 1px), transparent 0),
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(0,240,255,.25) 0 calc(50% + 1px), transparent 0),
+    rgba(7,4,15,.55);
+    box-shadow: 0 0 0 3px var(--void), 0 0 0 5px rgba(255,43,214,.45); }
+  #knob { position: absolute; width: 64px; height: 64px; left: 60px; top: 60px; pointer-events: none;
+    background: var(--magenta); clip-path: var(--notch); box-shadow: inset 0 0 0 4px #ff86ea; }
+  #knob::after { content: ""; position: absolute; inset: 24px; background: var(--void); }
+  #stickLabel { position: fixed; left: 28px; bottom: 252px; width: 190px; text-align: center; z-index: 10;
+    font: 8px "Pixel"; color: var(--cyan); }
+
+  /* --- drive panel --- */
+  #drive { position: fixed; right: 16px; bottom: 56px; z-index: 10; width: 250px; padding: 10px 12px; --c: var(--cyan); }
+  #speeds { display: flex; gap: 6px; margin: 6px 0 10px; }
+  #speeds button { flex: 1; font: 11px "Pixel"; padding: 9px 0; cursor: pointer; color: var(--dim);
+    background: var(--panel-hi); border: 2px solid var(--grid); }
+  #speeds button.on { color: var(--void); background: var(--yellow); border-color: var(--yellow); }
+  .meter { display: grid; grid-template-columns: 48px 1fr 62px; align-items: center; gap: 8px; margin-top: 5px; }
+  .meter span:first-child { color: var(--dim); }
+  .meter span:last-child { text-align: right; }
+  .bar { position: relative; height: 10px; background: var(--panel-hi); }
+  .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--dim); }
+  .bar i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--magenta); }
+  #keys { margin-top: 8px; color: var(--dim); font-size: 17px; }
+
+  /* --- alarm and log --- */
+  #alarm { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 20; display: none;
+    padding: 10px 18px; font: 11px "Pixel"; color: var(--void); background: var(--red);
+    clip-path: var(--notch); animation: blink .8s steps(1) infinite; }
+  #alarm.warn { background: var(--yellow); animation: none; }
+  #log { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; height: 30px; padding: 4px 12px;
+    background: rgba(7,4,15,.88); border-top: 3px solid var(--grid); color: var(--acid);
+    white-space: nowrap; overflow: hidden; }
+  #log b { color: var(--magenta); font-weight: normal; }
+  #log .cur { display: inline-block; width: 10px; height: 16px; background: var(--acid); vertical-align: -2px;
+    animation: blink 1s steps(1) infinite; }
+
+  @media (max-width: 760px), (max-height: 520px) {
+    #side { width: 180px; gap: 6px; } #side .px { padding: 7px 9px; }
+    #statusBox .row:nth-child(n+5) { display: none; }
+    #batVolt { font-size: 13px; }
+    #drive { width: 200px; } #keys { display: none; }
+    #stick { width: 150px; height: 150px; } #knob { width: 52px; height: 52px; left: 46px; top: 46px; }
+    #knob::after { inset: 19px; }
+    #stickLabel { width: 150px; bottom: 212px; }
+    #top { font-size: 8px; gap: 10px; }
+  }
+  @media (max-width: 560px) { #statusBox, #yawBox { display: none; } }
+  @media (pointer: fine) { #stickLabel::after { content: " · or WASD"; } }
 </style>
 </head>
-<body>
-<video id="video" autoplay playsinline muted></video>
-
-<div id="hud">
-  <span class="pill" id="conn">connecting…</span>
-  <span class="pill" id="drive">—</span>
-  <span class="pill" id="bat">battery —</span>
-  <span class="pill" id="vid">video —</span>
+<body class="crt">
+<div id="view">
+  <video id="video" autoplay playsinline muted></video>
+  <div id="nosignal"><div>NO SIGNAL<small id="nosignalSub">waiting for the camera…</small></div></div>
 </div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+<header id="top">
+  <span id="logo">TARUMBA<b>//</b>OS</span>
+  <span id="live"><i></i>LIVE</span>
+  <span id="clock">--:--</span>
+  <span id="batTop">BAT --%</span>
+</header>
+
 <div id="alarm"></div>
 
+<aside id="side">
+  <section class="px" id="batBox">
+    <h2>PWR.CELL // 3S</h2>
+    <div id="batVolt">--.--V <small id="batPct"></small></div>
+    <div class="segs" id="batSegs"></div>
+  </section>
+  <section class="px" id="statusBox" style="--c: var(--magenta)">
+    <h2>SYS.STATUS</h2>
+    <div class="row"><span>&gt; UPLINK</span><span id="sLink">----</span></div>
+    <div class="row"><span>&gt; MCU</span><span id="sMcu">----</span></div>
+    <div class="row"><span>&gt; VIDEO</span><span id="sVid">----</span></div>
+    <div class="row"><span>&gt; CONTROL</span><span id="sDrv">----</span></div>
+    <div class="row"><span>&gt; 5V RAIL</span><span id="sPwr">----</span></div>
+    <div class="row"><span>&gt; CPU</span><span id="sCpu">----</span></div>
+  </section>
+  <section class="px" id="yawBox" style="--c: var(--cyan)">
+    <h2>GYRO.Z</h2>
+    <div class="row"><span>&gt; YAW RATE</span><span id="yaw" class="cy">+0.0°/s</span></div>
+    <div id="yawBar"><div id="yawFill"></div></div>
+  </section>
+  <div id="chips">
+    <span class="chip" id="cNet">NET</span><span class="chip" id="cMcu">MCU</span>
+    <span class="chip" id="cCam">CAM</span><span class="chip" id="cMot">MOT</span>
+    <span class="chip" id="cPwr">PWR</span>
+  </div>
+</aside>
+
+<div id="stickLabel">DRIVE STICK</div>
 <div id="stick"><div id="knob"></div></div>
-<div id="help">WASD / arrows · gamepad</div>
-<div id="speed">speed <input id="speedRange" type="range" min="20" max="100" value="60"></div>
+
+<section class="px" id="drive">
+  <h2>DRIVE.CTRL</h2>
+  <div class="row"><span>&gt; SPEED</span><span id="spdTxt" class="warn">3/5</span></div>
+  <div id="speeds"></div>
+  <div class="meter"><span>THR</span><div class="bar"><i id="thrBar"></i></div><span id="thrTxt">+0%</span></div>
+  <div class="meter"><span>TURN</span><div class="bar"><i id="turnBar"></i></div><span id="turnTxt">+0%</span></div>
+  <div id="keys">WASD/arrows · 1-5 speed · X scanlines<br>pad: L stick · R stick turn · LB/RB speed</div>
+</section>
+
+<div id="log"></div>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const PERIOD = 100;          // ms between inputs; the server stops the robot if they stop
 const DEADZONE = 0.15;
+const SPEEDS = [0.2, 0.4, 0.6, 0.8, 1.0];
+let speedLevel = 2;
+
+// --- log ticker ---
+
+const logLines = [];
+function log(text, tag) {
+  const t = new Date().toTimeString().slice(0, 8);
+  logLines.push(`<b>${t}</b> ${tag ? `<b>[${tag}]</b> ` : ""}${text}`);
+  if (logLines.length > 3) logLines.shift();
+  $("log").innerHTML = "&gt; " + logLines.slice(-1)[0] + ' <span class="cur"></span>';
+}
 
 // --- video: WebRTC through the control service, which forwards to go2rtc ---
 
-let pc = null;
+let pc = null, videoState = "";
+
+function setVideo(state) {
+  if (state === videoState) return;
+  videoState = state;
+  const cls = state === "connected" ? "ok" : state === "failed" ? "bad" : "warn";
+  $("sVid").textContent = state.toUpperCase(); $("sVid").className = cls;
+  chip("cCam", cls);
+  document.body.classList.toggle("has-video", state === "connected");
+  $("nosignalSub").textContent = state === "failed" ? "link lost · retrying…" : "waiting for the camera…";
+  log("video " + state, "CAM");
+}
 
 async function startVideo() {
   if (pc) pc.close();
@@ -58,10 +237,11 @@ async function startVideo() {
   pc.ontrack = e => { $("video").srcObject = e.streams[0] || new MediaStream([e.track]); };
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
-    setPill("vid", "video " + s, s === "connected" ? "ok" : s === "failed" ? "bad" : "warn");
+    setVideo(s);
     if (s === "failed" || s === "disconnected") setTimeout(startVideo, 2000);
   };
   try {
+    setVideo("connecting");
     await pc.setLocalDescription(await pc.createOffer());
     await new Promise(resolve => {
       if (pc.iceGatheringState === "complete") return resolve();
@@ -72,24 +252,42 @@ async function startVideo() {
     if (!r.ok) throw new Error(r.status);
     await pc.setRemoteDescription({ type: "answer", sdp: await r.text() });
   } catch (e) {
-    setPill("vid", "video error", "bad");
+    setVideo("failed");
     setTimeout(startVideo, 3000);
   }
 }
+
+// --- speed selector ---
+
+function setSpeed(level) {
+  speedLevel = Math.max(0, Math.min(SPEEDS.length - 1, level));
+  [...$("speeds").children].forEach((b, i) => b.classList.toggle("on", i <= speedLevel));
+  $("spdTxt").textContent = `${speedLevel + 1}/${SPEEDS.length}`;
+}
+SPEEDS.forEach((_, i) => {
+  const b = document.createElement("button");
+  b.textContent = i + 1;
+  b.onclick = () => setSpeed(i);
+  $("speeds").appendChild(b);
+});
+setSpeed(speedLevel);
 
 // --- inputs ---
 
 const keys = new Set();
 const KEYMAP = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down",
                  KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" };
-addEventListener("keydown", e => { if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); } });
+addEventListener("keydown", e => {
+  if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); return; }
+  if (/^Digit[1-5]$/.test(e.code)) setSpeed(+e.code.slice(5) - 1);
+  if (e.code === "KeyX") document.body.classList.toggle("crt");
+});
 addEventListener("keyup", e => keys.delete(KEYMAP[e.code]));
 addEventListener("blur", () => keys.clear());
 
 function keyboardInput() {
-  const x = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
-  const y = (keys.has("up") ? 1 : 0) - (keys.has("down") ? 1 : 0);
-  return { x, y };
+  return { x: (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0),
+           y: (keys.has("up") ? 1 : 0) - (keys.has("down") ? 1 : 0) };
 }
 
 const stick = { x: 0, y: 0, pointer: null };
@@ -97,13 +295,13 @@ const stickEl = $("stick"), knob = $("knob");
 
 function moveStick(e) {
   const r = stickEl.getBoundingClientRect();
-  const radius = r.width / 2;
+  const radius = r.width / 2, travel = radius - knob.offsetWidth / 2;
   let dx = (e.clientX - r.left - radius) / radius;
   let dy = (e.clientY - r.top - radius) / radius;
   const len = Math.hypot(dx, dy);
   if (len > 1) { dx /= len; dy /= len; }
   stick.x = dx; stick.y = -dy;
-  knob.style.transform = `translate(${dx * (radius - 35)}px, ${dy * (radius - 35)}px)`;
+  knob.style.transform = `translate(${dx * travel}px, ${dy * travel}px)`;
 }
 function releaseStick(e) {
   if (e.pointerId !== stick.pointer) return;
@@ -119,10 +317,15 @@ stickEl.addEventListener("pointercancel", releaseStick);
 
 function deadzone(v) { return Math.abs(v) < DEADZONE ? 0 : (v - Math.sign(v) * DEADZONE) / (1 - DEADZONE); }
 
+const padButtons = {};
 function gamepadInput() {
   for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
     if (!gp || !gp.connected) continue;
-    // left stick forward/back, right stick (or left stick) turn
+    for (const [i, step] of [[4, -1], [5, 1]]) {      // LB / RB change speed on press
+      const down = gp.buttons[i] && gp.buttons[i].pressed;
+      if (down && !padButtons[i]) setSpeed(speedLevel + step);
+      padButtons[i] = down;
+    }
     const y = -deadzone(gp.axes[1] || 0);
     const turn = deadzone(gp.axes[2] || 0) || deadzone(gp.axes[0] || 0);
     return { x: turn, y };
@@ -137,6 +340,13 @@ function readInput() {
   return { x: 0, y: 0 };
 }
 
+function setBar(bar, txt, v) {
+  const pct = Math.round(v * 100);
+  bar.style.left = v >= 0 ? "50%" : `${50 + v * 50}%`;
+  bar.style.width = `${Math.abs(v) * 50}%`;
+  txt.textContent = (pct >= 0 ? "+" : "") + pct + "%";
+}
+
 // --- control link ---
 
 let ws = null;
@@ -144,38 +354,103 @@ let ws = null;
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host +
                      location.pathname.replace(/[^/]*$/, "") + "ws");
-  ws.onopen = () => setPill("conn", "connected", "ok");
-  ws.onclose = () => { setPill("conn", "disconnected", "bad"); setTimeout(connect, 1000); };
+  ws.onopen = () => { $("sLink").textContent = "UP"; $("sLink").className = "ok"; chip("cNet", "ok"); log("uplink established", "NET"); };
+  ws.onclose = () => {
+    $("sLink").textContent = "DOWN"; $("sLink").className = "bad"; chip("cNet", "bad");
+    log("uplink lost · retrying", "NET");
+    setTimeout(connect, 1000);
+  };
   ws.onmessage = e => showStatus(JSON.parse(e.data));
 }
 
 setInterval(() => {
+  const k = SPEEDS[speedLevel];
+  const { x, y } = readInput();
+  setBar($("thrBar"), $("thrTxt"), y * k);
+  setBar($("turnBar"), $("turnTxt"), x * k);
   // Hidden page: send nothing, so the server stops the robot
   if (!ws || ws.readyState !== WebSocket.OPEN || document.hidden) return;
-  const k = $("speedRange").value / 100;
-  const { x, y } = readInput();
   ws.send(JSON.stringify({ x: +(x * k).toFixed(3), y: +(y * k).toFixed(3) }));
 }, PERIOD);
 
 // --- status ---
 
-function setPill(id, text, cls) { const el = $(id); el.textContent = text; el.className = "pill " + (cls || ""); }
+function chip(id, cls) { $(id).className = "chip " + (cls || ""); }
 
-function showStatus(s) {
-  if (!s.link) setPill("drive", "no arduino", "bad");
-  else if (s.busy) setPill("drive", "someone else is driving", "warn");
-  else setPill("drive", s.driver ? (s.mot ? "moving" : "ready") : "ready", "ok");
-
-  const cls = { ok: "ok", low: "warn", critical: "bad" }[s.bat_state];
-  setPill("bat", s.bat ? `battery ${s.bat.toFixed(2)} V` : "battery —", cls);
-  const alarm = $("alarm");
-  if (s.bat_state === "ok") alarm.style.display = "none";
-  else {
-    alarm.textContent = s.bat_state === "critical" ? "Battery critical: recharge now" : "Battery low";
-    alarm.style.display = "block";
+// Rough resting voltage per cell of a Li-ion pack to percent
+const CELL = [[3.3, 0], [3.5, 10], [3.6, 20], [3.7, 35], [3.8, 50], [3.9, 65], [4.0, 80], [4.1, 90], [4.2, 100]];
+function batteryPercent(volts) {
+  const v = volts / 3;
+  if (v <= CELL[0][0]) return 0;
+  for (let i = 1; i < CELL.length; i++) {
+    const [v1, p1] = CELL[i], [v0, p0] = CELL[i - 1];
+    if (v <= v1) return Math.round(p0 + (p1 - p0) * (v - v0) / (v1 - v0));
   }
+  return 100;
 }
 
+const segs = $("batSegs");
+for (let i = 0; i < 12; i++) segs.appendChild(document.createElement("i"));
+
+let last = {};
+function changed(key, value) { const c = last[key] !== undefined && last[key] !== value; last[key] = value; return c; }
+
+function showStatus(s) {
+  // MCU link
+  $("sMcu").textContent = s.link ? "ONLINE" : "NO DATA"; $("sMcu").className = s.link ? "ok" : "bad";
+  chip("cMcu", s.link ? "ok" : "bad");
+  if (changed("link", s.link)) log(s.link ? "arduino online" : "arduino not responding", "MCU");
+
+  // who drives
+  let drv = "STANDBY", drvCls = "cy";
+  if (s.busy) { drv = "LOCKED"; drvCls = "warn"; }
+  else if (s.driver) { drv = s.mot ? "ENGAGED" : "YOURS"; drvCls = "ok"; }
+  $("sDrv").textContent = drv; $("sDrv").className = drvCls;
+  chip("cMot", s.mot ? "ok" : "");
+  if (changed("busy", s.busy) && s.busy) log("another operator is driving", "CTL");
+  if (changed("driver", s.driver) && s.driver) log("control acquired", "CTL");
+
+  // battery
+  const box = $("batBox");
+  if (s.bat) {
+    const pct = batteryPercent(s.bat);
+    $("batVolt").innerHTML = `${s.bat.toFixed(2)}V <small>${pct}%</small>`;
+    $("batTop").textContent = `BAT ${pct}%`;
+    const on = Math.round(pct / 100 * 12);
+    [...segs.children].forEach((el, i) => el.classList.toggle("on", i < on));
+  }
+  const cls = { ok: "", low: "warn", critical: "bad" }[s.bat_state];
+  box.className = "px " + cls;
+  $("batTop").className = cls || "ok";
+  const alarm = $("alarm");
+  alarm.style.display = s.bat_state === "ok" ? "none" : "block";
+  alarm.className = s.bat_state === "low" ? "warn" : "";
+  alarm.textContent = s.bat_state === "critical" ? "!! BATTERY CRITICAL · RETURN TO DOCK !!" : "BATTERY LOW";
+  if (changed("bat_state", s.bat_state)) log("battery " + s.bat_state, "PWR");
+
+  // Pi power and temperature
+  if (s.undervolt !== undefined) {
+    const p = s.undervolt ? ["UNDERVOLT", "bad"] : s.undervolt_seen ? ["DIPS SEEN", "warn"] : ["STABLE", "ok"];
+    $("sPwr").textContent = p[0]; $("sPwr").className = p[1]; chip("cPwr", p[1]);
+    if (changed("undervolt", s.undervolt) && s.undervolt) log("5V rail undervoltage", "PWR");
+  }
+  if (s.temp !== undefined) {
+    $("sCpu").textContent = `${s.temp.toFixed(0)}°C${s.throttled ? " THR" : ""}`;
+    $("sCpu").className = s.temp > 75 || s.throttled ? "bad" : s.temp > 60 ? "warn" : "ok";
+  }
+
+  // gyro
+  const gz = Number(s.gz) || 0;
+  $("yaw").textContent = `${gz >= 0 ? "+" : ""}${gz.toFixed(1)}°/s`;
+  const g = Math.max(-1, Math.min(1, gz / (s.max_w || 90)));
+  $("yawFill").style.left = g >= 0 ? "50%" : `${50 + g * 50}%`;
+  $("yawFill").style.width = `${Math.abs(g) * 50}%`;
+}
+
+setInterval(() => { $("clock").textContent = new Date().toTimeString().slice(0, 5); }, 1000);
+$("clock").textContent = new Date().toTimeString().slice(0, 5);
+
+log("TARUMBA//OS boot · teleop link v1", "SYS");
 connect();
 startVideo();
 </script>
