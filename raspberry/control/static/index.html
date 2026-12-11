@@ -30,10 +30,11 @@
     font: 14px "Pixel"; color: var(--magenta); letter-spacing: 2px; text-shadow: 2px 0 var(--cyan); }
   #nosignal small { display: block; margin-top: 14px; font: 20px "Term"; color: var(--dim); letter-spacing: 0; text-shadow: none; }
   body.has-video #nosignal { display: none; }
-  .crt::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
-    background: repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
-  .crt::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 49;
-    background: radial-gradient(ellipse at center, transparent 55%, rgba(7,4,15,.75) 100%); }
+  /* scanlines only on the interface, never on the video */
+  #side .px, #drive, #top, #log { position: relative; }
+  #drive, #top, #log { position: fixed; }
+  .crt .px::after, .crt #top::after, .crt #log::after { content: ""; position: absolute; inset: 0;
+    pointer-events: none; background: repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
 
   /* corner brackets of the viewfinder */
   .corner { position: fixed; width: 34px; height: 34px; border: 3px solid var(--cyan); opacity: .8; z-index: 5; }
